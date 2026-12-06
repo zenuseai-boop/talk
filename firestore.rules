@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // TODO: replace with your real chat id = the two E.164 numbers sorted and joined by "_",
+    // e.g. "+15551234567_+959111111111".  Anonymous auth is used, so lock by chat id.
+    function chatOk(chatId) {
+      return request.auth != null && chatId == '+15551234567_+959111111111';
+    }
+
+    match /users/{phone} {
+      allow read, write: if request.auth != null
+        && phone in ['+15551234567', '+959111111111'];
+    }
+
+    match /chats/{chatId}/messages/{msgId} {
+      allow read, create, update: if chatOk(chatId);
+      allow delete: if false;
+    }
+  }
+}

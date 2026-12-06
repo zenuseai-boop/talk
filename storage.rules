@@ -1,0 +1,12 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Replace with your real chat id (two E.164 numbers sorted, joined by "_").
+    match /chats/{chatId}/{file} {
+      allow read: if request.auth != null && chatId == '+15551234567_+959111111111';
+      allow write: if request.auth != null
+        && chatId == '+15551234567_+959111111111'
+        && request.resource.size < 20 * 1024 * 1024;
+    }
+  }
+}
