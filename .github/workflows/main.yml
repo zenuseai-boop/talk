@@ -25,7 +25,7 @@ jobs:
       - name: Bootstrap (flutter create + overlay + patches)
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
-        run: ./tool/bootstrap.sh
+        run: bash tool/bootstrap.sh
 
       - name: Build debug APK
         run: flutter build apk --debug
