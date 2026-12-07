@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -364,13 +365,7 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: Stack(fit: StackFit.expand, children: [
-            AssetEntityImage(
-              a,
-              isOriginal: false,
-              thumbnailSize: const ThumbnailSize.square(260),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.white24),
-            ),
+            _AssetThumb(asset: a),
             if (sel) Container(color: const Color(0x667B4DFF)),
             if (sel)
               Positioned.fill(
@@ -458,6 +453,45 @@ class _MediaPickerScreenState extends State<MediaPickerScreen> {
                 ]),
               ),
             ),
+    );
+  }
+}
+
+
+/// Thumbnail loaded via photo_manager only (no photo_manager_image_provider needed).
+class _AssetThumb extends StatefulWidget {
+  final AssetEntity asset;
+  const _AssetThumb({required this.asset});
+  @override
+  State<_AssetThumb> createState() => _AssetThumbState();
+}
+
+class _AssetThumbState extends State<_AssetThumb> {
+  late Future<Uint8List?> _f;
+
+  @override
+  void initState() {
+    super.initState();
+    _f = widget.asset.thumbnailDataWithSize(const ThumbnailSize.square(260));
+  }
+
+  @override
+  void didUpdateWidget(covariant _AssetThumb old) {
+    super.didUpdateWidget(old);
+    if (old.asset.id != widget.asset.id) {
+      _f = widget.asset.thumbnailDataWithSize(const ThumbnailSize.square(260));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _f,
+      builder: (_, snap) {
+        final d = snap.data;
+        if (d == null) return const ColoredBox(color: Colors.white24);
+        return Image.memory(d, fit: BoxFit.cover, gaplessPlayback: true);
+      },
     );
   }
 }
