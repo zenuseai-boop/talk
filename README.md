@@ -1,29 +1,36 @@
-# Mochi Chat – Hybrid Chat (Internet + SMS-to-Internet Bridge)
+# Mochi Chat – username chat (+ optional SMS backup)
 
-Flutter app (Android + iOS) for **two people**. Online = real-time chat (Firestore + FCM/APNs).
-Android loses internet → app switches to **SMS mode** automatically and talks to an SMS gateway;
-the gateway puts the message into Firestore and pushes it to the iPhone. Reverse direction works too.
+Flutter app (Android + iOS). **Internet chat works on its own**: pick a name + unique `@username`,
+add friends by searching their username or scanning their QR code (Telegram style), and chat with as many
+friends as you like. **SMS is optional**: if you also enter your phone + a gateway number in Settings, messages
+keep flowing by SMS when the internet is down (Android) – otherwise offline messages simply wait in the queue.
 
 ```
-Android (offline) --SMS "#APPMSG#|id|toPhone|text"--> Twilio / relay phone
-        --webhook--> Cloud Function smsInbound --> Firestore --> FCM/APNs --> iOS
+users/{uid}                 public profile + online status (username, name, avatar)
+usernames/{username}        -> uid (unique)
+users/{uid}/friends/{fid}   friend list (adding is instant + two-way)
+private/{uid}               fcm token + optional phone (owner only)
+chats/{uidA_uidB}           last message + unread counters
+chats/{...}/messages/{id}   messages
+```
 
-iOS (online) --> Firestore --> onNewMessage --push--> Android
-        if Android doesn't ack within ~25 s --SMS "#APPMSG#|id|fromPhone|ts|text"--> Android
-        Android SmsReceiver (BroadcastReceiver) --> app chat screen (dedupe by message id)
-
-iOS (offline, optional) --> native SMS composer prefilled with the tagged text --> gateway
+Optional SMS path:
+```
+Android (offline) --SMS "#APPMSG#|id|toUid|text"--> Twilio / relay phone
+        --webhook--> smsInbound --> Firestore --> FCM/APNs --> friend
+friend online --> Firestore --> onNewMessage --push--> Android
+        if Android doesn't ack within ~25 s (and has a phone set) --SMS--> Android SmsReceiver
 ```
 
 ## 1. Firebase (once)
 1. Create a Firebase project. Enable **Firestore**, **Authentication → Anonymous**, **Storage**, **Cloud Messaging**.
 2. Add an **Android app** with package `com.mochi.mochi_bridge` → download `google-services.json` → put it in the **project root**.
 3. Add an **iOS app** with bundle id `com.mochi.mochiBridge` (check Xcode) → `GoogleService-Info.plist` in the project root. Upload an **APNs key** in Firebase → Cloud Messaging.
-4. Edit the phone numbers in `firestore.rules` / `storage.rules` (chat id = both E.164 numbers sorted, joined by `_`).
+4. Rules need no editing any more (they are based on user ids). Just deploy them.
 
 ## 2. Backend
 ```bash
-cd functions && cp .env.example .env     # fill ALLOWED_PHONES + Twilio (or relay) values
+cd functions && cp .env.example .env     # only needed for the OPTIONAL SMS backup
 npm install
 cd .. && firebase deploy --only firestore:rules,storage,functions
 ```
@@ -40,8 +47,7 @@ flutter run              # or: flutter build apk --debug
 (`SmsReceiver`, `SmsStore`, `MainActivity`, manifest). They are git-ignored on purpose.
 If you prefer committing them, delete the `/android/` and `/ios/` lines in `.gitignore`.
 
-First launch: welcome → pair screen (your name/phone, partner phone, **gateway number** = Twilio/relay number).
-Grant SMS permission on Android.
+First launch: welcome → create profile (name + `@username`). SMS backup is an optional switch.
 
 ## 4. Git / CI (Android)
 ```bash

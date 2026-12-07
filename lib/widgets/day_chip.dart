@@ -23,6 +23,7 @@ class DayChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Glass(
             radius: 20,
+            blur: 0,
             fill: const Color(0x66FFFFFF),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
             child: Text(_label(), style: ts(15, FontWeight.w700, C.violetDeep)),

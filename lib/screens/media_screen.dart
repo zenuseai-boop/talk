@@ -1,16 +1,20 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/message.dart';
 import '../services/chat_repository.dart';
 import '../theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/bubble.dart';
 import '../widgets/glass_nav.dart';
+import '../widgets/mochi_motion.dart';
 import 'home_shell.dart';
 
 /// Mock-up image 4. Opened from the chat ⋮ menu.
 class MediaScreen extends StatefulWidget {
+  final String chatId;
   final String initialFilter; // All | Photos | Videos | Files
-  const MediaScreen({super.key, this.initialFilter = 'All'});
+  const MediaScreen({super.key, required this.chatId, this.initialFilter = 'All'});
   @override
   State<MediaScreen> createState() => _MediaScreenState();
 }
@@ -18,13 +22,7 @@ class MediaScreen extends StatefulWidget {
 class _MediaScreenState extends State<MediaScreen> {
   late String _f = widget.initialFilter;
   int _cols = 3;
-  late final Stream<List<ChatMessage>> _s = ChatRepository.instance.watchMedia();
-
-  String _size(int? b) {
-    if (b == null) return '';
-    if (b > 1024 * 1024) return '${(b / 1048576).toStringAsFixed(1)} MB';
-    return '${(b / 1024).round()} KB';
-  }
+  late final Stream<List<ChatMessage>> _s = ChatRepository.instance.watchMedia(widget.chatId);
 
   bool _match(ChatMessage m) {
     switch (_f) {
@@ -84,6 +82,7 @@ class _MediaScreenState extends State<MediaScreen> {
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
               child: Glass(
                 radius: 34,
+                blur: 0,
                 fill: const Color(0x40FFFFFF),
                 padding: const EdgeInsets.all(8),
                 child: Row(children: [
@@ -125,6 +124,7 @@ class _MediaScreenState extends State<MediaScreen> {
                     return Center(child: Text('Nothing shared yet', style: ts(16, FontWeight.w700, C.inkSoft)));
                   }
                   return GridView.builder(
+                    cacheExtent: 600,
                     padding: const EdgeInsets.fromLTRB(6, 0, 6, 130),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: _cols, mainAxisSpacing: 4, crossAxisSpacing: 4, childAspectRatio: 0.9),
@@ -146,14 +146,7 @@ class _MediaScreenState extends State<MediaScreen> {
       onTap: () {
         if (m.mediaUrl == null) return;
         if (isImg) {
-          showDialog(
-            context: context,
-            builder: (_) => Dialog(
-              backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.all(12),
-              child: InteractiveViewer(child: Image.network(m.mediaUrl!)),
-            ),
-          );
+          Navigator.of(context).push(MochiPageRoute(builder: (_) => ImageViewerScreen(url: m.mediaUrl!)));
         } else {
           launchUrl(Uri.parse(m.mediaUrl!), mode: LaunchMode.externalApplication);
         }
@@ -161,8 +154,13 @@ class _MediaScreenState extends State<MediaScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(fit: StackFit.expand, children: [
-          if (isImg && m.mediaUrl != null)
-            Image.network(m.mediaUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Colors.white24))
+          if ((m.thumbUrl ?? (isImg ? m.mediaUrl : null)) != null)
+            CachedNetworkImage(
+              imageUrl: (m.thumbUrl ?? m.mediaUrl)!,
+              fit: BoxFit.cover,
+              memCacheWidth: 400,
+              errorWidget: (_, __, ___) => Container(color: Colors.white24),
+            )
           else
             Container(
               decoration: const BoxDecoration(
@@ -185,7 +183,7 @@ class _MediaScreenState extends State<MediaScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(14)),
-              child: Text(_size(m.size), style: ts(13, FontWeight.w800, Colors.white)),
+              child: Text(fmtSize(m.size), style: ts(13, FontWeight.w800, Colors.white)),
             ),
           ),
         ]),

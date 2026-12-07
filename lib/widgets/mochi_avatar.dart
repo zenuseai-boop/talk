@@ -26,7 +26,7 @@ class MochiAvatar extends StatelessWidget {
             border: ring ? Border.all(color: Colors.white.withOpacity(0.85), width: size * 0.04) : null,
             boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 4))],
           ),
-          child: ClipOval(child: Image.asset('assets/mochi/av_$k.png', fit: BoxFit.cover)),
+          child: ClipOval(child: Image.asset('assets/mochi/av_$k.png', fit: BoxFit.cover, cacheWidth: (size * 3).round())),
         ),
         if (online)
           Positioned(

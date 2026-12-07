@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'glass.dart';
+import 'mochi_motion.dart';
 
 class NavItem {
   final IconData icon;
@@ -30,8 +31,7 @@ class GlassNav extends StatelessWidget {
             final sel = i == index;
             final it = items[i];
             return Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: Squish(
                 onTap: () => onTap(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
@@ -42,7 +42,15 @@ class GlassNav extends StatelessWidget {
                     border: sel ? Border.all(color: Colors.white.withOpacity(0.9), width: 1.2) : null,
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(sel ? it.activeIcon : it.icon, size: 30, color: sel ? C.violet : C.inkSoft),
+                    // selected icon bounces like a mochi
+                    TweenAnimationBuilder<double>(
+                      key: ValueKey(sel),
+                      tween: Tween(begin: sel ? 0.6 : 1.0, end: 1.0),
+                      duration: const Duration(milliseconds: 650),
+                      curve: Curves.elasticOut,
+                      builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                      child: Icon(sel ? it.activeIcon : it.icon, size: 30, color: sel ? C.violet : C.inkSoft),
+                    ),
                     const SizedBox(height: 3),
                     Text(it.label,
                         style: ts(12.5, sel ? FontWeight.w800 : FontWeight.w600, sel ? C.violet : C.inkSoft)),

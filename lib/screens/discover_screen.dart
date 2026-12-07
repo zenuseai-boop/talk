@@ -60,7 +60,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   c.online ? 'Internet reachable \u2013 real-time mode' : (c.smsMode ? 'No internet \u2013 SMS bridge mode' : 'No internet \u2013 auto switch is off'),
                   c: c.online ? C.online : const Color(0xFFE08A00)),
               const Divider(),
-              _row(Icons.sms_rounded, 'SMS gateway', p.gatewayPhone.isEmpty ? 'Not set (Settings)' : p.gatewayPhone),
+              _row(Icons.sms_rounded, 'SMS gateway', p.gatewayPhone.isEmpty ? 'Not set \u2013 optional (Settings)' : p.gatewayPhone),
               const Divider(),
               if (Platform.isAndroid)
                 _row(Icons.sim_card_rounded, 'SMS permission', _perm ? 'Granted' : 'Needed to send/receive offline',

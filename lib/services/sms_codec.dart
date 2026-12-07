@@ -1,22 +1,23 @@
 import '../config.dart';
 
 /// Wire format (kept ASCII-safe, text is last so it may contain '|'):
-///   phone -> gateway : #APPMSG#|<id>|<toPhone>|<text>
-///   gateway -> phone : #APPMSG#|<id>|<fromPhone>|<tsMillis>|<text>
+///   phone -> gateway : #APPMSG#|<id>|<toUid>|<text>
+///   gateway -> phone : #APPMSG#|<id>|<fromUid>|<tsMillis>|<text>
+/// (user ids, not phone numbers - friends never see each other's phone)
 class SmsOut {
-  final String id, toPhone, text;
-  SmsOut(this.id, this.toPhone, this.text);
+  final String id, toUid, text;
+  SmsOut(this.id, this.toUid, this.text);
 }
 
 class SmsIn {
-  final String id, fromPhone, text;
+  final String id, fromUid, text;
   final int ts;
-  SmsIn(this.id, this.fromPhone, this.ts, this.text);
+  SmsIn(this.id, this.fromUid, this.ts, this.text);
 }
 
 class SmsCodec {
-  static String encodeOut(String id, String toPhone, String text) =>
-      [AppConfig.smsTag, id, toPhone, text].join(AppConfig.smsSep);
+  static String encodeOut(String id, String toUid, String text) =>
+      [AppConfig.smsTag, id, toUid, text].join(AppConfig.smsSep);
 
   static SmsIn? decodeIn(String body) {
     if (!body.startsWith(AppConfig.smsTag + AppConfig.smsSep)) return null;

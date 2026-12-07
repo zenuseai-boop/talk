@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme.dart';
+import 'mochi_motion.dart';
 
 /// Full-screen wallpaper + transparent scaffold content.
 class MochiBg extends StatelessWidget {
@@ -20,7 +21,7 @@ class MochiBg extends StatelessWidget {
         statusBarBrightness: Brightness.dark,
       ),
       child: Stack(fit: StackFit.expand, children: [
-        Image.asset(asset, fit: BoxFit.cover, alignment: alignment, gaplessPlayback: true),
+        RepaintBoundary(child: Image.asset(asset, fit: BoxFit.cover, alignment: alignment, gaplessPlayback: true)),
         child,
       ]),
     );
@@ -33,7 +34,10 @@ class Bg {
   static const bokeh = 'assets/bg/bg_bokeh.png';
 }
 
-/// Frosted glass surface used everywhere (bubbles, pills, nav bar, keys).
+/// Frosted glass surface. PERFORMANCE: a real blur (BackdropFilter) is very
+/// expensive, so only big single surfaces (nav bar, input bar) use it.
+/// Everything repeated (bubbles, keys, pills, list items) passes `blur: 0`
+/// and is just a translucent rounded box - looks the same, costs ~nothing.
 class Glass extends StatelessWidget {
   final Widget? child;
   final double radius;
@@ -63,23 +67,23 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final br = BorderRadius.circular(radius);
+    final box = Container(
+      width: width,
+      height: height,
+      padding: padding,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: gradient == null ? (fill ?? C.glassFill) : null,
+        gradient: gradient,
+        borderRadius: br,
+        border: Border.all(color: borderColor ?? C.glassBorder, width: borderWidth),
+      ),
+      child: child,
+    );
+    if (blur <= 0) return box;
     return ClipRRect(
       borderRadius: br,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          width: width,
-          height: height,
-          padding: padding,
-          decoration: BoxDecoration(
-            color: gradient == null ? (fill ?? C.glassFill) : null,
-            gradient: gradient,
-            borderRadius: br,
-            border: Border.all(color: borderColor ?? C.glassBorder, width: borderWidth),
-          ),
-          child: child,
-        ),
-      ),
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: box),
     );
   }
 }
@@ -93,13 +97,14 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Squish(
       onTap: onTap,
       child: Glass(
         radius: size,
         width: size,
         height: size,
-        fill: const Color(0x33FFFFFF),
+        blur: 0,
+        fill: const Color(0x40FFFFFF),
         child: Icon(icon, color: color, size: size * 0.5),
       ),
     );
@@ -125,12 +130,17 @@ class GlassPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Squish(
       onTap: onTap,
-      child: Glass(
-        radius: 30,
-        fill: selected ? const Color(0xE6FFFFFF) : const Color(0x40FFFFFF),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
         padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          color: selected ? const Color(0xE6FFFFFF) : const Color(0x40FFFFFF),
+          border: Border.all(color: C.glassBorder, width: 1.2),
+        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, const SizedBox(width: 8)],
           Text(label, style: ts(fontSize, FontWeight.w800, selected ? C.violetDeep : C.violetDeep.withOpacity(0.85))),
@@ -149,8 +159,9 @@ class GradientCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Squish(
       onTap: onTap,
+      depth: 0.14,
       child: Container(
         width: size,
         height: size,

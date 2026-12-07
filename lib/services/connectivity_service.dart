@@ -6,7 +6,9 @@ import '../config.dart';
 import 'profile_store.dart';
 
 /// Detects *real* internet loss (not only "Wi-Fi connected") and exposes
-/// [online]. When [smsMode] is true the app routes messages through SMS.
+/// [online]. SMS mode is OPTIONAL: it is only used when the user filled in
+/// their phone + gateway number. Without it, offline messages are simply
+/// queued by Firestore and sent when the internet comes back.
 class ConnectivityService extends ChangeNotifier {
   ConnectivityService._();
   static final ConnectivityService instance = ConnectivityService._();
@@ -18,8 +20,12 @@ class ConnectivityService extends ChangeNotifier {
 
   bool get online => _online;
 
-  /// Internet is down AND the user did not disable auto switching.
-  bool get smsMode => !_online && ProfileStore.profile.smsAutoSwitch;
+  /// Internet is down AND SMS backup is set up AND auto switching is on.
+  bool get smsMode =>
+      !_online && ProfileStore.profile.smsAutoSwitch && ProfileStore.profile.smsConfigured;
+
+  /// Internet is down and there is no SMS backup: messages wait in the queue.
+  bool get queueMode => !_online && !smsMode;
 
   void start() {
     _sub ??= Connectivity().onConnectivityChanged.listen((_) => probe());

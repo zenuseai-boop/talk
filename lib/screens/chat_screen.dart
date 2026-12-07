@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import '../models/message.dart';
 import '../services/chat_repository.dart';
 import '../services/connectivity_service.dart';
+import '../services/friends_service.dart';
 import '../services/presence_service.dart';
 import '../services/profile_store.dart';
 import '../theme.dart';
@@ -12,12 +11,15 @@ import '../widgets/day_chip.dart';
 import '../widgets/glass.dart';
 import '../widgets/mochi_avatar.dart';
 import '../widgets/mochi_keyboard.dart';
+import '../widgets/mochi_motion.dart';
 import '../widgets/mode_banner.dart';
+import 'media_picker_screen.dart';
 import 'media_screen.dart';
 
-/// Mock-up images 3 + 5.
+/// Chat with one friend (mock-up images 3 + 5).
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  final Person friend;
+  const ChatScreen({super.key, required this.friend});
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -27,16 +29,29 @@ class _ChatScreenState extends State<ChatScreen> {
   final _focus = FocusNode();
   final _scroll = ScrollController();
   late bool _systemKb = !ProfileStore.profile.mochiKeyboard;
-  late final Stream<List<ChatMessage>> _msgs = ChatRepository.instance.watch();
-  late final Stream<PartnerStatus> _status = PresenceService.instance.watchPartner();
-  int _lastCount = 0;
+  final _repo = ChatRepository.instance;
 
-  Profile get p => ProfileStore.profile;
+  late final String _chatId = widget.friend.chatId;
+  int _limit = 100;
+  late Stream<List<ChatMessage>> _msgs = _repo.watch(_chatId, limit: _limit);
+  late final Stream<UserStatus> _status = PresenceService.instance.watchUser(widget.friend.uid);
+
+  // which bubbles are brand new (they pop in); the first load is not animated
+  final _known = <String>{};
+  final _fresh = <String>{};
+  bool _first = true;
+  bool _loadingMore = false;
+  int _lastLen = 0;
+  int _lastMarked = 0;
+
+  Person get f => widget.friend;
 
   @override
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+    _scroll.addListener(_onScroll);
+    _repo.markRead(_chatId);
   }
 
   @override
@@ -47,6 +62,19 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  void _onScroll() {
+    if (!_scroll.hasClients || _loadingMore || _lastLen < _limit) return;
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) {
+      _loadingMore = true;
+      setState(() {
+        _limit += 100;
+        _first = true;
+        _msgs = _repo.watch(_chatId, limit: _limit);
+      });
+      Future.delayed(const Duration(seconds: 1), () => _loadingMore = false);
+    }
+  }
+
   // ---------------------------------------------------------- text editing
   void _insert(String s) {
     final v = _ctrl.value;
@@ -55,7 +83,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final end = sel.isValid ? sel.end : v.text.length;
     final t = v.text.replaceRange(start, end, s);
     _ctrl.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: start + s.length));
-    setState(() {});
   }
 
   void _backspace() {
@@ -72,7 +99,6 @@ class _ChatScreenState extends State<ChatScreen> {
       _ctrl.value = TextEditingValue(
           text: before + v.text.substring(start), selection: TextSelection.collapsed(offset: before.length));
     }
-    setState(() {});
   }
 
   void _toggleKeyboard() {
@@ -85,17 +111,19 @@ class _ChatScreenState extends State<ChatScreen> {
     final t = _ctrl.text;
     if (t.trim().isEmpty) return;
     _ctrl.clear();
-    setState(() {});
-    final r = await ChatRepository.instance.sendText(t);
+    final r = await _repo.sendText(f, t);
     if (!r.ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.error ?? 'Failed')));
     }
   }
 
+  /// Opens OUR media picker (not the phone's default one).
   Future<void> _attach() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (x == null) return;
-    final r = await ChatRepository.instance.sendMedia(File(x.path), MsgType.image);
+    _focus.unfocus();
+    final items = await Navigator.of(context)
+        .push<List<OutgoingMedia>>(MochiPageRoute(builder: (_) => const MediaPickerScreen()));
+    if (items == null || items.isEmpty) return;
+    final r = await _repo.sendMedia(f, items);
     if (!r.ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.error ?? 'Failed')));
     }
@@ -138,24 +166,26 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _header() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-      child: StreamBuilder<PartnerStatus>(
+      child: StreamBuilder<UserStatus>(
         stream: _status,
         builder: (_, st) {
           final online = st.data?.online ?? false;
+          final name = (st.data?.name?.isNotEmpty ?? false) ? st.data!.name! : f.name;
+          final avatar = st.data?.avatar ?? f.avatar;
           return Row(children: [
             IconButton(
               icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 36),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            MochiAvatar(kind: p.partnerAvatar, size: 52, online: online),
+            MochiAvatar(kind: avatar, size: 52, online: online),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.partnerName, style: ts(19, FontWeight.w800, Colors.white)),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, FontWeight.w800, Colors.white)),
                 ListenableBuilder(
                   listenable: ConnectivityService.instance,
                   builder: (_, __) => Text(
-                    ConnectivityService.instance.smsMode ? 'SMS mode' : (online ? 'Online' : 'Offline'),
+                    ConnectivityService.instance.smsMode ? 'SMS mode' : (online ? 'Online' : '@${f.username}'),
                     style: ts(14, FontWeight.w700, Colors.white.withOpacity(0.78)),
                   ),
                 ),
@@ -165,8 +195,8 @@ class _ChatScreenState extends State<ChatScreen> {
             IconButton(icon: const Icon(Icons.videocam_outlined, color: Colors.white, size: 30), onPressed: () => _soon('Video calling')),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 28),
-              onSelected: (v) => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => MediaScreen(initialFilter: v == 'files' ? 'Files' : 'All'))),
+              onSelected: (v) => Navigator.of(context).push(MochiPageRoute(
+                  builder: (_) => MediaScreen(chatId: _chatId, initialFilter: v == 'files' ? 'Files' : 'All'))),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'media', child: Text('Shared media')),
                 PopupMenuItem(value: 'files', child: Text('Files')),
@@ -178,30 +208,65 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  bool _sameDay(int a, int b) {
+    final x = DateTime.fromMillisecondsSinceEpoch(a), y = DateTime.fromMillisecondsSinceEpoch(b);
+    return x.year == y.year && x.month == y.month && x.day == y.day;
+  }
+
   Widget _list() {
     return StreamBuilder<List<ChatMessage>>(
       stream: _msgs,
       builder: (_, snap) {
         final list = snap.data ?? const <ChatMessage>[];
-        if (list.length != _lastCount) {
-          _lastCount = list.length;
-          if (list.isNotEmpty) ProfileStore.setLastRead(ChatRepository.instance.chatId, list.last.ts);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent,
-                duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-          });
-        }
-        final items = <Widget>[];
-        DateTime? prev;
-        for (final m in list) {
-          final d = DateTime.fromMillisecondsSinceEpoch(m.ts);
-          if (prev == null || prev.year != d.year || prev.month != d.month || prev.day != d.day) {
-            items.add(DayChip(day: d));
-            prev = d;
+        _lastLen = list.length;
+
+        // decide which bubbles pop in (only messages that appear AFTER the first load)
+        if (snap.hasData) {
+          if (_first) {
+            _known
+              ..clear()
+              ..addAll(list.map((m) => m.id));
+            _first = false;
+          } else {
+            for (final m in list) {
+              if (_known.add(m.id)) {
+                _fresh.add(m.id);
+                Future.delayed(const Duration(milliseconds: 900), () => _fresh.remove(m.id));
+              }
+            }
           }
-          items.add(ChatBubble(m: m, mine: m.fromPhone == p.myPhone, partnerAvatar: p.partnerAvatar));
+          if (list.isNotEmpty) {
+            final last = list.last;
+            if (last.from == f.uid && last.ts > _lastMarked) {
+              _lastMarked = last.ts;
+              _repo.markRead(_chatId);
+            }
+          }
         }
-        return ListView(controller: _scroll, padding: const EdgeInsets.only(bottom: 12), children: items);
+
+        // newest message is index 0 (reverse list): stays glued to the bottom, no scroll jumping
+        return ListView.builder(
+          controller: _scroll,
+          reverse: true,
+          padding: const EdgeInsets.only(top: 8, bottom: 12),
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final idx = list.length - 1 - i;
+            final m = list[idx];
+            final showDay = idx == 0 || !_sameDay(list[idx - 1].ts, m.ts);
+            final mine = m.from == ProfileStore.profile.uid;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (showDay) DayChip(day: DateTime.fromMillisecondsSinceEpoch(m.ts)),
+              ChatBubble(
+                key: ValueKey(m.id),
+                m: m,
+                mine: mine,
+                avatar: f.avatar,
+                animate: _fresh.contains(m.id),
+              ),
+            ]);
+          },
+        );
       },
     );
   }
@@ -219,6 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: Glass(
               radius: 30,
+              blur: 0,
               fill: const Color(0x66FFFFFF),
               padding: const EdgeInsets.only(left: 18, right: 10),
               child: Row(children: [
@@ -232,7 +298,6 @@ class _ChatScreenState extends State<ChatScreen> {
                     cursorColor: C.violet,
                     keyboardType: _systemKb ? TextInputType.multiline : TextInputType.none,
                     style: ts(17, FontWeight.w700, C.ink),
-                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: 'Type a message...',

@@ -57,7 +57,7 @@ class _MochiKeyboardState extends State<MochiKeyboard> {
           onTap: onTap ?? () => _type(label),
           child: Glass(
             radius: 14,
-            blur: 6,
+            blur: 0,
             height: 54,
             gradient: gradient,
             fill: const Color(0x73FFFFFF),
@@ -186,7 +186,7 @@ class _MochiKeyboardState extends State<MochiKeyboard> {
               onTap: () => widget.onText(' '),
               child: Glass(
                 radius: 16,
-                blur: 6,
+                blur: 0,
                 height: 54,
                 fill: const Color(0x73FFFFFF),
                 child: ClipRect(

@@ -16,6 +16,7 @@ class GlassField extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Glass(
         radius: 22,
+        blur: 0,
         fill: const Color(0x80FFFFFF),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: TextField(

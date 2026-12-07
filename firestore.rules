@@ -1,20 +1,50 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // TODO: replace with your real chat id = the two E.164 numbers sorted and joined by "_",
-    // e.g. "+15551234567_+959111111111".  Anonymous auth is used, so lock by chat id.
-    function chatOk(chatId) {
-      return request.auth != null && chatId == '+15551234567_+959111111111';
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    // chat id = the two user ids sorted and joined by "_"
+    function inChat(chatId) { return signedIn() && (me() in chatId.split('_')); }
+
+    // username -> uid. Anyone signed in can look ONE name up (no listing).
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && name.matches('^[a-z][a-z0-9_]{2,23}$');
+      allow update, delete: if false;
     }
 
-    match /users/{phone} {
-      allow read, write: if request.auth != null
-        && phone in ['+15551234567', '+959111111111'];
+    // public profile + presence
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && uid == me();
+
+      // friend list: you read your own; you may add YOURSELF to anyone's list
+      match /friends/{fid} {
+        allow read: if signedIn() && uid == me();
+        allow write: if signedIn() && (uid == me() || fid == me());
+      }
     }
 
-    match /chats/{chatId}/messages/{msgId} {
-      allow read, create, update: if chatOk(chatId);
+    // private data (fcm token, optional phone) - owner only
+    match /private/{uid} {
+      allow read, write: if signedIn() && uid == me();
+    }
+
+    // chat summary (last message, unread counters)
+    match /chats/{chatId} {
+      allow read: if signedIn() && (resource == null || me() in resource.data.members);
+      allow create: if inChat(chatId) && me() in request.resource.data.members;
+      allow update: if inChat(chatId) && me() in resource.data.members;
       allow delete: if false;
+
+      match /messages/{msgId} {
+        allow read, create, update: if inChat(chatId);
+        allow delete: if false;
+      }
     }
   }
 }
