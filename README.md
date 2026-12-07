@@ -64,9 +64,9 @@ fallback opens the SMS composer (`sms:` URL) with `#APPMSG#|id|to|text` prefille
 
 ## Known limits
 * SMS mode is text only. Burmese text works (Unicode SMS = 70 chars/segment, multipart is handled).
-* The in-app glass keyboard is English; tap its grid key (or turn it off in Settings) for the system keyboard (Burmese).
+* Typing uses the phone's own keyboard (Burmese works). Emoji are the app's own **Mochi Emoji** (drawn in code, see `lib/widgets/mochi_emoji.dart`); each one is a single private-use character (U+E000 + index). Only ever APPEND to `MochiEmojis.all`.
 * Phone-number allow-list + Twilio signature protect the webhook; plain SMS from Android can still be spoofed by
   anyone who knows the gateway number AND an allowed phone number (carrier-level spoofing) – fine for a private two-person app.
 * Google Play restricts SMS permissions; sideload/GitHub APK is fine.
-* Call / video buttons, GIF, stickers, mic are UI placeholders from the mock-up.
+* Call / video buttons, GIF, mic are UI placeholders from the mock-up.
 * Nunito is loaded through `google_fonts` (needs internet once, then cached). Bundle the TTFs under `assets/fonts` for fully offline first run.

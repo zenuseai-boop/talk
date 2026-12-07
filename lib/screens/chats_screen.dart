@@ -5,6 +5,7 @@ import '../services/friends_service.dart';
 import '../services/presence_service.dart';
 import '../services/profile_store.dart';
 import '../theme.dart';
+import '../widgets/mochi_emoji.dart';
 import '../widgets/glass.dart';
 import '../widgets/mochi_avatar.dart';
 import '../widgets/mochi_motion.dart';
@@ -203,9 +204,10 @@ class _ChatTileState extends State<_ChatTile> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, FontWeight.w800, C.ink)),
               const SizedBox(height: 3),
-              Text('${mine ? 'You: ' : ''}${s.preview}',
+              MochiText('${mine ? 'You: ' : ''}${s.preview}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  emojiSize: 22,
                   style: ts(16, s.unread > 0 ? FontWeight.w800 : FontWeight.w600, s.unread > 0 ? C.ink : C.inkSoft)),
             ]),
           ),

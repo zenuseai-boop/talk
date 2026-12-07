@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/message.dart';
 import '../theme.dart';
 import 'glass.dart';
+import 'mochi_emoji.dart';
 import 'mochi_avatar.dart';
 import 'mochi_motion.dart';
 
@@ -26,6 +27,7 @@ class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.m, required this.mine, required this.avatar, this.animate = false});
 
   bool get _isMedia => m.type == MsgType.image || m.type == MsgType.video;
+  bool get _jumbo => m.type == MsgType.text && MochiEmojis.isOnlyEmoji(m.text);
 
   void _open(BuildContext context) {
     if (m.progress != null || m.mediaUrl == null) return;
@@ -122,7 +124,9 @@ class ChatBubble extends StatelessWidget {
         ]),
       );
     }
-    return Text(m.text, style: ts(18, FontWeight.w700, mine ? Colors.white : C.ink, h: 1.25));
+    final st = ts(18, FontWeight.w700, mine ? Colors.white : C.ink, h: 1.25);
+    if (_jumbo) return MochiText(m.text.trim(), style: st, emojiSize: 66);
+    return MochiText(m.text, style: st);
   }
 
   Widget _ticks() {
@@ -144,7 +148,9 @@ class ChatBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final maxW = MediaQuery.sizeOf(context).width * 0.68;
     final viaSms = m.via == 'sms';
-    final pad = _isMedia ? const EdgeInsets.all(5) : const EdgeInsets.symmetric(horizontal: 20, vertical: 13);
+    final pad = _jumbo
+        ? const EdgeInsets.all(2)
+        : (_isMedia ? const EdgeInsets.all(5) : const EdgeInsets.symmetric(horizontal: 20, vertical: 13));
     final time = '${viaSms ? 'SMS \u00b7 ' : ''}${fmtTime(m.ts)}';
 
     if (mine) {
@@ -159,12 +165,14 @@ class ChatBubble extends StatelessWidget {
               Container(
                 constraints: BoxConstraints(maxWidth: maxW),
                 padding: pad,
-                decoration: BoxDecoration(
-                  gradient: C.sentGradient,
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: Colors.white.withOpacity(0.45)),
-                  boxShadow: const [BoxShadow(color: Color(0x447B4DFF), blurRadius: 12, offset: Offset(0, 5))],
-                ),
+                decoration: _jumbo
+                    ? null
+                    : BoxDecoration(
+                        gradient: C.sentGradient,
+                        borderRadius: BorderRadius.circular(26),
+                        border: Border.all(color: Colors.white.withOpacity(0.45)),
+                        boxShadow: const [BoxShadow(color: Color(0x447B4DFF), blurRadius: 12, offset: Offset(0, 5))],
+                      ),
                 child: _content(context, maxW),
               ),
             ]),
@@ -187,13 +195,17 @@ class ChatBubble extends StatelessWidget {
           Flexible(
             child: Container(
               constraints: BoxConstraints(maxWidth: maxW),
-              padding: _isMedia ? const EdgeInsets.fromLTRB(5, 5, 5, 8) : const EdgeInsets.fromLTRB(20, 12, 20, 10),
-              decoration: BoxDecoration(
-                color: const Color(0xCCFFFFFF),
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: C.glassBorder, width: 1.2),
-                boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 4))],
-              ),
+              padding: _jumbo
+                  ? const EdgeInsets.fromLTRB(2, 2, 2, 4)
+                  : (_isMedia ? const EdgeInsets.fromLTRB(5, 5, 5, 8) : const EdgeInsets.fromLTRB(20, 12, 20, 10)),
+              decoration: _jumbo
+                  ? null
+                  : BoxDecoration(
+                      color: const Color(0xCCFFFFFF),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: C.glassBorder, width: 1.2),
+                      boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 4))],
+                    ),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _content(context, maxW),
                 const SizedBox(height: 4),

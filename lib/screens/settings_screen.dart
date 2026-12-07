@@ -22,7 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _phone = TextEditingController();
   final _gw = TextEditingController();
   late String _avatar;
-  late bool _auto, _kb;
+  late bool _auto;
 
   @override
   void initState() {
@@ -33,7 +33,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _gw.text = p.gatewayPhone;
     _avatar = p.myAvatar;
     _auto = p.smsAutoSwitch;
-    _kb = p.mochiKeyboard;
   }
 
   Future<void> _save() async {
@@ -48,8 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..myAvatar = _avatar
       ..myPhone = phone
       ..gatewayPhone = gw
-      ..smsAutoSwitch = _auto
-      ..mochiKeyboard = _kb;
+      ..smsAutoSwitch = _auto;
     await ProfileStore.save();
     ConnectivityService.instance.refreshSettings();
     AccountService.syncProfile();
@@ -131,7 +129,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
           child: Column(children: [
             _switch('Auto switch to SMS', 'Use SMS when the internet is lost (needs the numbers above)', _auto, (v) => setState(() => _auto = v)),
-            _switch('Mochi keyboard', 'In-app glass keyboard (English). Turn off for Burmese typing.', _kb, (v) => setState(() => _kb = v)),
           ]),
         ),
         const SizedBox(height: 22),

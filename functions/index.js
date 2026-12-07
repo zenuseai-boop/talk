@@ -142,7 +142,7 @@ exports.onNewMessage = onDocumentCreated(
     // 1) push (FCM -> Android, APNs via FCM -> iOS)
     if (recipient && recipient.fcmToken) {
       const preview =
-        m.type === "text" ? m.text : m.type === "image" ? "\u{1F4F7} Photo" : m.type === "video" ? "\u{1F3AC} Video" : "\u{1F4CE} " + m.text;
+        m.type === "text" ? m.text.replace(/[\uE000-\uE0FF]/g, "\u{1F361}") : m.type === "image" ? "\u{1F4F7} Photo" : m.type === "video" ? "\u{1F3AC} Video" : "\u{1F4CE} " + m.text;
       try {
         await admin.messaging().send({
           token: recipient.fcmToken,

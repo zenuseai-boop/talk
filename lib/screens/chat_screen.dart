@@ -10,7 +10,8 @@ import '../widgets/bubble.dart';
 import '../widgets/day_chip.dart';
 import '../widgets/glass.dart';
 import '../widgets/mochi_avatar.dart';
-import '../widgets/mochi_keyboard.dart';
+import '../widgets/mochi_emoji.dart';
+import '../widgets/mochi_emoji_panel.dart';
 import '../widgets/mochi_motion.dart';
 import '../widgets/mode_banner.dart';
 import 'media_picker_screen.dart';
@@ -25,10 +26,10 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final _ctrl = TextEditingController();
+  final _ctrl = MochiTextController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
-  late bool _systemKb = !ProfileStore.profile.mochiKeyboard;
+  bool _emojiOpen = false;
   final _repo = ChatRepository.instance;
 
   late final String _chatId = widget.friend.chatId;
@@ -49,7 +50,11 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    _focus.addListener(() => setState(() {}));
+    _focus.addListener(() {
+      // typing with the phone keyboard closes the emoji panel
+      if (_focus.hasFocus && _emojiOpen) _emojiOpen = false;
+      setState(() {});
+    });
     _scroll.addListener(_onScroll);
     _repo.markRead(_chatId);
   }
@@ -101,10 +106,14 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _toggleKeyboard() {
-    setState(() => _systemKb = !_systemKb);
-    _focus.unfocus();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+  void _toggleEmoji() {
+    if (_emojiOpen) {
+      setState(() => _emojiOpen = false);
+      _focus.requestFocus();
+    } else {
+      _focus.unfocus();
+      setState(() => _emojiOpen = true);
+    }
   }
 
   Future<void> _send() async {
@@ -120,6 +129,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Opens OUR media picker (not the phone's default one).
   Future<void> _attach() async {
     _focus.unfocus();
+    if (_emojiOpen) setState(() => _emojiOpen = false);
     final items = await Navigator.of(context)
         .push<List<OutgoingMedia>>(MochiPageRoute(builder: (_) => const MediaPickerScreen()));
     if (items == null || items.isEmpty) return;
@@ -135,29 +145,35 @@ class _ChatScreenState extends State<ChatScreen> {
   // ------------------------------------------------------------------ build
   @override
   Widget build(BuildContext context) {
-    final showMochiKb = !_systemKb && _focus.hasFocus;
-    return MochiBg(
-      asset: Bg.cloud,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          bottom: false,
-          child: Column(children: [
-            _header(),
-            const ModeBanner(),
-            Expanded(child: _list()),
-            _inputBar(),
-            if (showMochiKb)
-              MochiKeyboard(
-                onText: _insert,
-                onBackspace: _backspace,
-                onEnter: _send,
-                onSwitchToSystem: _toggleKeyboard,
-              )
-            else
-              SizedBox(height: MediaQuery.of(context).padding.bottom),
-          ]),
+    final size = MediaQuery.sizeOf(context);
+    final panelH = (size.height * 0.44).clamp(300.0, 400.0).toDouble();
+    return PopScope(
+      canPop: !_emojiOpen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _emojiOpen) setState(() => _emojiOpen = false);
+      },
+      child: MochiBg(
+        asset: Bg.cloud,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          resizeToAvoidBottomInset: true,
+          body: SafeArea(
+            bottom: false,
+            child: Column(children: [
+              _header(),
+              const ModeBanner(),
+              Expanded(child: _list()),
+              _inputBar(),
+              if (_emojiOpen)
+                MochiEmojiPanel(
+                  height: panelH,
+                  onPick: (e) => _insert(MochiEmojis.char(e)),
+                  onBackspace: _backspace,
+                )
+              else
+                SizedBox(height: MediaQuery.of(context).padding.bottom),
+            ]),
+          ),
         ),
       ),
     );
@@ -296,7 +312,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     maxLines: 4,
                     showCursor: true,
                     cursorColor: C.violet,
-                    keyboardType: _systemKb ? TextInputType.multiline : TextInputType.none,
+                    keyboardType: TextInputType.multiline,
                     style: ts(17, FontWeight.w700, C.ink),
                     decoration: InputDecoration(
                       border: InputBorder.none,
@@ -306,8 +322,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () => _insert('\u{1F60A}'),
-                  child: const Icon(Icons.emoji_emotions_outlined, color: C.violet, size: 30),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleEmoji,
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: _emojiOpen
+                        ? const Icon(Icons.keyboard_alt_outlined, color: C.violet, size: 32)
+                        : SizedBox(width: 34, height: 34, child: MochiEmojiView(MochiEmojis.byId('happy'))),
+                  ),
                 ),
               ]),
             ),

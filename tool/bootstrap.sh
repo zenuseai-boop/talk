@@ -12,6 +12,7 @@ rm -f test/widget_test.dart
 
 # 1) native overlay (manifest, MainActivity, SmsReceiver, SmsStore)
 cp -R overlay/android/. android/
+[ -d overlay/ios ] && cp -R overlay/ios/. ios/
 
 # 2) gradle / plist patches + Firebase config files
 python3 tool/patch_platforms.py

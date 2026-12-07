@@ -7,7 +7,6 @@ class Profile {
   String myAvatar; // peach|teal|pink|lime|blue
   String myPhone; // OPTIONAL - only for the SMS backup
   String gatewayPhone; // OPTIONAL
-  bool mochiKeyboard;
   bool smsAutoSwitch;
 
   Profile({
@@ -17,7 +16,6 @@ class Profile {
     this.myAvatar = 'blue',
     this.myPhone = '',
     this.gatewayPhone = '',
-    this.mochiKeyboard = true,
     this.smsAutoSwitch = true,
   });
 
@@ -40,7 +38,6 @@ class ProfileStore {
       myAvatar: _p.getString('myAvatar') ?? 'blue',
       myPhone: _p.getString('myPhone') ?? '',
       gatewayPhone: _p.getString('gatewayPhone') ?? '',
-      mochiKeyboard: _p.getBool('mochiKeyboard') ?? true,
       smsAutoSwitch: _p.getBool('smsAutoSwitch') ?? true,
     );
   }
@@ -53,7 +50,6 @@ class ProfileStore {
     await _p.setString('myAvatar', x.myAvatar);
     await _p.setString('myPhone', x.myPhone);
     await _p.setString('gatewayPhone', x.gatewayPhone);
-    await _p.setBool('mochiKeyboard', x.mochiKeyboard);
     await _p.setBool('smsAutoSwitch', x.smsAutoSwitch);
   }
 
