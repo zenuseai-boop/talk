@@ -1,9 +1,13 @@
-name: Android debug APK
+name: Build & Release Mochi Chat APK
 
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -21,16 +25,33 @@ jobs:
           channel: stable
           cache: true
 
-      # Repo secret GOOGLE_SERVICES_JSON_B64 = `base64 -w0 google-services.json`
-      - name: Bootstrap (flutter create + overlay + patches)
+      # Optional repo secret GOOGLE_SERVICES_JSON_B64 = `base64 -w0 google-services.json`
+      # Works cleanly with or without the secret!
+      - name: Bootstrap (flutter create + native overlay + icons + patches)
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
-        run: bash tool/bootstrap.sh
+        run: |
+          chmod +x tool/bootstrap.sh tool/patch_platforms.py
+          ./tool/bootstrap.sh
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - uses: actions/upload-artifact@v4
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Rename Release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk MochiChat-release.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: mochi-chat-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: mochi-chat-release-apk
+          path: MochiChat-release.apk
+
+      - name: Publish GitHub Release (on v* tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MochiChat-release.apk
+          generate_release_notes: true
