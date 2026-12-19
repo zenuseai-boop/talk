@@ -34,8 +34,7 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun notify(ctx: Context, rawText: String) {
-        val text = rawText.replace(Regex("[\uE000-\uE0FF]"), "\uD83C\uDF61")
+    private fun notify(ctx: Context, text: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel("sms_bridge", "Offline messages", NotificationManager.IMPORTANCE_HIGH))

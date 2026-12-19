@@ -6,13 +6,13 @@ class AppConfig {
   static const String smsSep = '|';
 
   /// Heartbeat while the app is in foreground + has internet.
-  static const Duration heartbeat = Duration(seconds: 40);
+  static const Duration heartbeat = Duration(seconds: 25);
 
   /// Partner is shown "Online" if last heartbeat is newer than this.
-  static const Duration onlineWindow = Duration(seconds: 100);
+  static const Duration onlineWindow = Duration(seconds: 70);
 
   /// Connectivity real-check interval + failures needed before SMS mode.
-  static const Duration netProbeEvery = Duration(seconds: 8);
+  static const Duration netProbeEvery = Duration(seconds: 4);
   static const int netFailuresToSwitch = 2;
 
   /// Local cache cap per chat (SMS-only messages).
